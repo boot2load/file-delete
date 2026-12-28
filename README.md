@@ -73,3 +73,11 @@ touched.
 - The first time it trashes items, macOS may ask whether Terminal can control
   Finder; allow it so Put Back works. For Desktop/Documents/Downloads you may
   need to give Terminal Full Disk Access (System Settings → Privacy & Security).
+
+## Tests
+
+```bash
+python3 -m unittest discover tests
+```
+
+They work in temporary folders and never touch your files or the Trash.
