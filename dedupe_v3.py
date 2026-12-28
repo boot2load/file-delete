@@ -368,9 +368,13 @@ def plan_folder_removals(groups, keep, prefer):
     being removed are dropped, so only top-most duplicates are reported.
     Copies inside a folder that is being kept are preferred as keepers (so kept
     folders stay intact), and copies nested inside other duplicates are avoided.
+
+    A folder that contains an already chosen keeper is never removed: the other
+    copies of that keeper are on the list, so it may be the last one left.
     """
     all_dup = {d for g in groups for d in g}
     plan, removed, kept = [], set(), set()
+    holds_keeper = set()        # every folder above a kept one
 
     def nest_rank(d):
         if any(a in kept for a in d.parents):
@@ -383,11 +387,17 @@ def plan_folder_removals(groups, keep, prefer):
         live = [d for d in g if not inside(d, removed)]
         if len(live) < 2:
             continue
-        live.sort(key=lambda d: keeper_key(d, keep, prefer, nested=nest_rank(d)))
-        plan.append((live[0], live[1:]))
+        live.sort(key=lambda d: (d not in holds_keeper,
+                                 keeper_key(d, keep, prefer, nested=nest_rank(d))))
+        dups = [d for d in live[1:] if d not in holds_keeper]
+        plan.append((live[0], dups))
         kept.add(live[0])
-        removed.update(live[1:])
-    return plan, removed
+        holds_keeper.update(live[0].parents)
+        removed.update(dups)
+
+    # a folder removed on its own may later turn out to sit inside a removed one
+    plan = [(k, [d for d in dups if not inside(d.parent, removed)]) for k, dups in plan]
+    return [(k, dups) for k, dups in plan if dups], removed
 
 
 # ---------- duplicate files ----------
