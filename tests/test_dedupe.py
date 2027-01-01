@@ -1,4 +1,4 @@
-"""Tests for the dedupe scripts. No third-party packages:
+"""Tests for dedupe.py. No third-party packages:
 
     python3 -m unittest discover tests
 
@@ -23,17 +23,15 @@ REPO = Path(__file__).resolve().parent.parent
 sys.dont_write_bytecode = True
 
 
-def load(name):
-    spec = importlib.util.spec_from_file_location(name, REPO / f"{name}.py")
+def load():
+    spec = importlib.util.spec_from_file_location("dedupe", REPO / "dedupe.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
 class Base(unittest.TestCase):
-    """Runs a script's main() on a temporary folder."""
-
-    script = None               # set by the classes at the end of this file
+    """Runs main() on a temporary folder."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -42,7 +40,7 @@ class Base(unittest.TestCase):
         self.root, self.home = top / "root", top / "home"
         self.root.mkdir()
         (self.home / ".Trash").mkdir(parents=True)
-        self.d = load(self.script)
+        self.d = load()
         self.finder_calls = []
 
         real_run = subprocess.run
@@ -90,8 +88,8 @@ class Base(unittest.TestCase):
                 if p.is_file() and p.stat().st_size}
 
 
-class CommonTests:
-    """What every version of the script must do."""
+class DedupeTest(Base):
+    """Duplicate files and folders, removal and the report."""
 
     # ----- nothing happens by accident -----
 
@@ -246,8 +244,8 @@ class CommonTests:
         self.assertEqual(rows, [("file", "keep", "a.txt"), ("file", "remove", "a copy.txt")])
 
 
-class PlaceholderTests:
-    """Empty leftovers of an interrupted copy (dedupe_v2 and later)."""
+class PlaceholderTest(Base):
+    """Empty leftovers of an interrupted copy."""
 
     def test_empty_copy_goes_when_the_real_file_is_there(self):
         self.put({"photo.jpeg": "data", "photo 6.jpeg": "", "photo (1).jpeg": ""})
@@ -271,10 +269,6 @@ class PlaceholderTests:
         self.put({"photo.jpeg": "data", "photo 6.jpeg": ""})
         self.delete("--no-empty")
         self.assertEqual(self.left(), {"photo.jpeg", "photo 6.jpeg"})
-
-
-class V3PlaceholderTests:
-    """Empty copies of folders and apps, and numbers after the extension (dedupe_v3)."""
 
     def test_copy_number_after_the_extension(self):
         self.put({"x.torrent": "data", "x.torrent 6": ""})
@@ -319,18 +313,6 @@ def random_tree(rng):
             tree.update({f"{name}/{k}": v for k, v in rng.choice(pool).items()})
         pool.append(tree)
     return {f"{top}/{k}": v for top in "ABCD" for k, v in rng.choice(pool).items()}
-
-
-class DedupeTest(CommonTests, Base):
-    script = "dedupe"
-
-
-class DedupeV2Test(CommonTests, PlaceholderTests, Base):
-    script = "dedupe_v2"
-
-
-class DedupeV3Test(CommonTests, PlaceholderTests, V3PlaceholderTests, Base):
-    script = "dedupe_v3"
 
 
 if __name__ == "__main__":

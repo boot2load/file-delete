@@ -81,3 +81,7 @@ python3 -m unittest discover tests
 ```
 
 They work in temporary folders and never touch your files or the Trash.
+
+## License
+
+[MIT](LICENSE)
